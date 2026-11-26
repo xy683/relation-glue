@@ -1253,7 +1253,7 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true, status: room.order.status });
     }
 
-    const open = /^\/api\/rooms\/([A-Za-z0-9_-]{6,32})\/(state|events|join|confirm|message|offer|answer|checkout|paid|start|mid)$/.exec(path);
+    const open = /^\/api\/rooms\/([A-Za-z0-9_-]{6,32})\/(state|events|join|confirm|message|offer|answer|checkout|paid|start|mid|free)$/.exec(path);
     if (open) {
       const room = roomFor(open[1]);
       if (!room) return json(res, 404, { error: '这间房已经不在了，链接也许过期了。' });
@@ -1339,6 +1339,17 @@ const server = createServer(async (req, res) => {
         beginPaidFilm(room);
         return json(res, 200, { ok: true, orderId: room.order.id });
       }
+      /* 用户带了自己的 Key：不收费，直接放片 */
+      if (action === 'free' && req.method === 'POST') {
+        const freeBody = await readBody(req);
+        if (seatOf(room, freeBody.role, freeBody.token) !== 'host') return json(res, 403, { error: '只有发起链接的人可以开始。' });
+        if (room.status !== 'waiting') return json(res, 409, { error: '现在不能开始。' });
+        if (room.filmUrl) return json(res, 200, { ok: true, already: true });
+        if (!room.order) createOrder(room);
+        beginPaidFilm(room);
+        return json(res, 200, { ok: true });
+      }
+
       /* 任何一端滑到一半：通知两端弹「是否启动复原胶」 */
       if (action === 'mid' && req.method === 'POST') {
         const midBody = await readBody(req);

@@ -309,3 +309,9 @@ select { width: 100%; padding: 13px 14px; border: 1px solid var(--line); border-
 .intro-sound { position: absolute; right: 16px; bottom: 28px; padding: 8px 14px; border-radius: 999px; border: 0; background: rgba(255,255,255,.16); color: #fff; font-size: 12px; }
 
 .no-intro .intro { display: none !important; }
+
+.ownkey { margin: 12px 0 0; }
+.linkbtn { background: none; border: 0; color: #ffb37a; font-size: 12.5px; text-decoration: underline; padding: 4px 0; cursor: pointer; }
+.ownkey-box { margin: 8px 0 0; display: grid; gap: 8px; }
+.ownkey-box input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #e8dccd; background: #fffdf9; color: #2b2018; font-size: 13px; }
+.pay-tip { font-size: 12px; color: #b3763f; background: #fdf6ee; border-radius: 10px; padding: 8px 10px; margin: 0 0 12px; line-height: 1.7; }

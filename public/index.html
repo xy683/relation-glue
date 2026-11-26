@@ -7,7 +7,7 @@
 <title>关系复原胶</title>
 <meta name="description" content="选亲情、爱情或友情，付完款放一支专属短片，邀请 TA 一起看，再进入 13 分 14 秒的限时房间。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231a1020'/%3E%3Ccircle cx='25' cy='28' r='7' fill='%23ff8a6b'/%3E%3Ccircle cx='41' cy='34' r='7' fill='%236bd5ff'/%3E%3Cpath d='M25 35v10M41 41v8' stroke='%23ffd9a0' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/style.css?v=20261120k">
+<link rel="stylesheet" href="/style.css?v=20261126a">
 </head>
 <body>
 <div class="sky" id="sky" aria-hidden="true"></div>
@@ -74,6 +74,14 @@
       </div>
 
       <button class="btn" type="submit" id="go">确认生成视频</button>
+      <div class="ownkey">
+        <button type="button" class="linkbtn" id="ownKeyToggle">用自己的 Key，免费体验（可选）</button>
+        <div class="ownkey-box hidden" id="ownKeyBox">
+          <input id="ownKey" type="text" placeholder="粘贴你自己的火山方舟 API Key" autocomplete="off" spellcheck="false">
+          <button type="button" class="chip" id="ownKeySave">保存</button>
+          <p class="hint" id="ownKeyState"></p>
+        </div>
+      </div>
       <p class="err hidden" id="err" role="alert"></p>
       <p class="hint hidden" id="lanHint"></p>
     </form>
@@ -213,6 +221,7 @@
     <span class="pay-tag">充值确认</span>
     <h2 id="payTitle">本次生成约消耗 300 万 token</h2>
     <p class="pay-price" id="payPrice">费用 <b>9.9</b> 元，是否充值？</p>
+      <p class="pay-tip">温馨提示：不连接自己的 Key 时，需要支付 9.9 元；连接自己的 Key 后可免费体验。</p>
     <div id="payStep1" class="pay-actions">
       <button type="button" class="btn pay-no" id="payNo">否</button>
       <button type="button" class="btn pay-yes" id="payYes">是</button>
@@ -243,6 +252,6 @@
 <audio id="chatBgm" src="/music/chat-bgm.mp3" loop preload="auto"></audio>
 <script src="/music.js"></script>
 <script src="/film.js"></script>
-<script src="/app.js?v=20261120k"></script>
+<script src="/app.js?v=20261126a"></script>
 </body>
 </html>

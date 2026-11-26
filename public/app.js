@@ -914,6 +914,23 @@
     noticeOpen = false;
   }
   async function payYes() {
+    if (ownKey()) {
+      $('payStep1').classList.add('hidden');
+      $('payStep2').classList.remove('hidden');
+      showGenerating('正在准备你们的专属片子…');
+      try {
+        const res = await fetch('/api/rooms/' + room.id + '/free', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ role: room.role, token: room.token }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || '没能开始');
+        startPayWatch();
+      } catch (e) {
+        $('payState').textContent = e instanceof Error ? e.message : '没能开始';
+      }
+      return;
+    }
     $('payStep1').classList.add('hidden');
     $('payStep2').classList.remove('hidden');
     const x = Boolean(room.state && room.state.payXunhu);
@@ -1263,6 +1280,25 @@
     };
     ['timeupdate', 'seeked', 'ended', 'loadedmetadata'].forEach((n) => fv && fv.addEventListener(n, midTick));
   } catch (e) { /* 忽略 */ }
+
+  /* 用自己的 Key：保存到本机，付款时跳过 9.9 */
+  function ownKey() { try { return (localStorage.getItem('glue.ownKey') || '').trim(); } catch (e) { return ''; } }
+  function paintOwnKey() {
+    const has = Boolean(ownKey());
+    const st = $('ownKeyState');
+    if (st) st.textContent = has ? '已连接你自己的 Key：生成不再收费。' : '不连接也可以，按 9.9 元付费使用。';
+    const box = $('ownKeyBox');
+    if (box && has) box.classList.remove('hidden');
+    const input = $('ownKey');
+    if (input && has) input.value = '••••••' + ownKey().slice(-4);
+  }
+  $('ownKeyToggle')?.addEventListener('click', () => { $('ownKeyBox')?.classList.toggle('hidden'); });
+  $('ownKeySave')?.addEventListener('click', () => {
+    const v = ($('ownKey')?.value || '').trim();
+    if (v && !v.includes('••')) { try { localStorage.setItem('glue.ownKey', v); } catch (e) { /* 忽略 */ } }
+    paintOwnKey();
+  });
+  paintOwnKey();
 
   /* 进站短片：自动播放，放完自动收起，不需要人点 */
   (function intro() {
