@@ -132,6 +132,7 @@
         <b id="chatName"></b>
         <span id="chatRel"></span>
       </div>
+      <button class="icon-btn" id="btnEditPerson" type="button" title="编辑 TA">✎</button>
       <button class="icon-btn" id="btnVoiceCall" type="button" title="语音通话">📞</button>
       <button class="icon-btn" id="btnVideoCall" type="button" title="视频通话">🎥</button>
     </div>
@@ -161,6 +162,11 @@
     <div class="field"><label>以前的聊天记录（可粘贴，只作语气和记忆参考）</label>
       <textarea id="pLog" placeholder="把聊天记录粘在这里，或者选一个 txt 文件" style="min-height:70px"></textarea>
       <input type="file" id="pLogFile" accept=".txt,.csv" style="margin-top:8px;font-size:12px">
+    </div>
+    <div class="field"><label>从微信 / QQ / 抖音 / 快手 导入（聊天记录文件或截图，可多选）</label>
+      <input type="file" id="pImportFile" accept=".txt,.csv,.json,.html,.htm,.log,.md,image/*" multiple style="font-size:12px">
+      <button type="button" class="btn ghost" id="pPasteBtn" style="margin-top:8px;padding:9px 14px;font-size:13px">📋 粘贴聊天记录或截图</button>
+      <p class="hint">微信/QQ：选“聊天记录”导出文件，或直接截屏；抖音/快手：复制私信文字或截屏。图片会存进 TA 的照片，文字会存进聊天记录，只当语气和记忆参考。</p>
     </div>
     <div class="field">
       <label>照片（头像 / 视频通话画面，可多选）</label>
@@ -676,6 +682,7 @@
   function bind() {
     $('btnBack').addEventListener('click', () => { stopSpeak(); renderHome(); });
     $('btnSettings').addEventListener('click', openSettings);
+    $('btnEditPerson').addEventListener('click', () => { const p = person(); if (p) openSheet(p); });
     $('btnVoiceCall').addEventListener('click', () => startCall(false));
     $('btnVideoCall').addEventListener('click', () => startCall(true));
 
@@ -727,6 +734,57 @@
       $('pLog').value = ($('pLog').value + '\n' + t).trim();
       $('pLogFile').value = '';
     });
+    function appendLog(text, name) {
+      const t = String(text || '').trim();
+      if (!t) return;
+      const cut = t.length > 20000 ? t.slice(-20000) : t;
+      $('pLog').value = ($('pLog').value ? $('pLog').value + '\n' : '') + (name ? ('【' + name + '】\n') : '') + cut;
+    }
+    function importFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      let left = files.length;
+      const done = () => { left -= 1; if (left === 0) renderSheetPhotos(); };
+      files.forEach((f) => {
+        const isImg = /^image\//.test(f.type || '') || /\.(jpe?g|png|webp|bmp|gif)$/i.test(f.name || '');
+        if (isImg) {
+          compressPhoto(f, (data) => { if (data) sheetPhotos.push(data); done(); });
+        } else {
+          readFileAsText(f).then((t) => { appendLog(t.slice(-30000), f.name); done(); }).catch(() => done());
+        }
+      });
+    }
+    $('pImportFile').addEventListener('change', () => {
+      importFiles($('pImportFile').files);
+      $('pImportFile').value = '';
+    });
+    $('pPasteBtn').addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.read) {
+          const items = await navigator.clipboard.read();
+          let got = 0;
+          for (const item of items) {
+            const imgType = (item.types || []).find((t) => t.startsWith('image/'));
+            if (imgType) {
+              const blob = await item.getType(imgType);
+              const file = new File([blob], 'paste.png', { type: imgType });
+              await new Promise((res) => compressPhoto(file, (data) => { if (data) sheetPhotos.push(data); res(); }));
+              got += 1;
+            } else {
+              const txtType = (item.types || []).find((t) => t === 'text/plain' || t.startsWith('text/'));
+              if (txtType) { const blob = await item.getType(txtType); appendLog(await blob.text(), '粘贴'); got += 1; }
+            }
+          }
+          renderSheetPhotos();
+          toast(got ? ('已粘贴 ' + got + ' 项') : '剪贴板里没有文字或图片');
+        } else {
+          toast('这个浏览器不支持读剪贴板，请用上面的文件选择');
+        }
+      } catch (e) {
+        toast('读不到剪贴板，可能没授权；也可以直接长按粘贴到聊天记录框里');
+      }
+    });
+
     $('pPhotoFile').addEventListener('change', () => {
       const files = Array.from($('pPhotoFile').files || []);
       if (!files.length) return;
