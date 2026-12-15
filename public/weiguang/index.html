@@ -195,7 +195,7 @@
           <button type="button" class="btn ghost hidden" id="pVoiceDel" style="padding:9px 14px;font-size:13px">删除样本</button>
         </div>
         <input type="file" id="pVoiceFile" accept="audio/*,video/*" class="hidden">
-        <p class="hint" id="pVoiceHint">最方便：在微信里播放 TA 的语音，用手机自带「录屏」并打开系统声音/内部音频录下来，再点「选择音频/视频」选这段录屏；或者拿另一台设备播放，这台手机点「用手机录一段」。建议 15 秒～3 分钟，越清楚越好。</p>
+        <p class="hint" id="pVoiceHint">最方便：在微信里播放 TA 的语音，用手机自带「录屏」并打开系统声音/内部音频录下来，再点「选择音频/视频」选这段录屏；或者拿另一台设备播放，这台手机点「用手机录一段」。建议 15 秒～3 分钟，越清楚越好。保存后，TA 的聊天朗读、语音电话和视频电话会尽量用这份声音来说话（声音克隆服务在线时）。</p>
       </div>
     </div>
     <div class="field"><label>声音（语音朗读 / 语音通话用）</label>
@@ -322,6 +322,30 @@
   let busy = false;
   let call = null;
   let toastTimer = 0;
+  /* 声音克隆服务（本机/GPU 上的免费 ZipVoice 模型）；没有配置时自动退回系统朗读 */
+  let ttsBase = '';
+  let ttsToken = '';
+  let ttsConfigLoaded = false;
+  let ttsConfigPromise = null;
+  let ttsAudio = null;
+  let ttsAudioUrl = '';
+  let ttsSeq = 0;
+  async function ensureTtsConfig() {
+    if (ttsConfigLoaded) return;
+    if (ttsConfigPromise) return ttsConfigPromise;
+    ttsConfigPromise = (async () => {
+      try {
+        const res = await fetch('/weiguang/tts.json?ts=' + Date.now(), { cache: 'no-store' });
+        if (res.ok) {
+          const j = await res.json();
+          if (j && j.url) ttsBase = String(j.url).replace(/\/+$/, '');
+          if (j && j.token) ttsToken = String(j.token);
+        }
+      } catch (e) { /* 没有配置就走系统朗读 */ }
+      ttsConfigLoaded = true;
+    })();
+    return ttsConfigPromise;
+  }
 
   /* ---------- 存储 ---------- */
   function load() {
@@ -499,7 +523,7 @@
     }
     return voices.find((x) => /zh/i.test(x.lang || '')) || voices[0] || null;
   }
-  function speak(p, text, onEnd) {
+  function speakDefault(p, text, onEnd) {
     if (!synth) { if (onEnd) onEnd(); return; }
     try {
       synth.cancel();
@@ -510,10 +534,92 @@
       u.rate = 1 + (Number(p && p.rate) || 0) * 0.15;
       u.pitch = 1 + (Number(p && p.pitch) || 0) * 0.12;
       if (onEnd) u.onend = () => onEnd();
+      u.onerror = () => { if (onEnd) onEnd(); };
       synth.speak(u);
     } catch (e) { if (onEnd) onEnd(); }
   }
-  function stopSpeak() { try { if (synth) synth.cancel(); } catch (e) { /* 忽略 */ } }
+  function stopMediaOnly() {
+    try {
+      if (ttsAudio) {
+        ttsAudio.onended = null;
+        ttsAudio.onerror = null;
+        ttsAudio.pause();
+        ttsAudio = null;
+      }
+    } catch (e) { /* 忽略 */ }
+    try { if (ttsAudioUrl) { URL.revokeObjectURL(ttsAudioUrl); ttsAudioUrl = ''; } } catch (e) { /* 忽略 */ }
+    try { if (synth) synth.cancel(); } catch (e) { /* 忽略 */ }
+  }
+  function stopSpeak() { ttsSeq += 1; stopMediaOnly(); }
+  async function uploadVoiceProfile(p, blob) {
+    if (p.ttsVoiceReady) return;
+    if (call) $('callStatus').textContent = '正在上传 TA 的声音样本…';
+    const headers = { 'content-type': blob.type || 'application/octet-stream' };
+    if (ttsToken) headers['x-tts-token'] = ttsToken;
+    const res = await fetch(ttsBase + '/voice?id=' + encodeURIComponent(p.voiceSampleId), { method: 'POST', headers, body: blob });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error((data && data.error) || '声音样本上传失败');
+    p.ttsVoiceReady = true;
+    p.ttsRefText = data.refText || '';
+    save();
+  }
+  async function speak(p, text, onEnd) {
+    const seq = (ttsSeq += 1);
+    const t = String(text || '').trim();
+    if (!t) { if (onEnd) onEnd(); return; }
+    stopMediaOnly();
+    await ensureTtsConfig();
+    if (ttsBase && p && p.voiceSampleId) {
+      try {
+        const blob = await voiceGet(p.voiceSampleId);
+        if (!blob) throw new Error('找不到声音样本');
+        await uploadVoiceProfile(p, blob);
+        if (seq !== ttsSeq) return;
+        if (call) $('callStatus').textContent = '正在用 TA 的声音说…';
+        const headers = { 'content-type': 'application/json' };
+        if (ttsToken) headers['x-tts-token'] = ttsToken;
+        const res = await fetch(ttsBase + '/tts', { method: 'POST', headers, body: JSON.stringify({ id: p.voiceSampleId, text: t }) });
+        if (!res.ok) {
+          let em = '';
+          try { const j = await res.json(); em = (j && j.error) || ''; } catch (e2) { /* 忽略 */ }
+          throw new Error(em || ('HTTP ' + res.status));
+        }
+        const ab = await res.arrayBuffer();
+        if (seq !== ttsSeq) return;
+        stopMediaOnly();
+        const url = URL.createObjectURL(new Blob([ab], { type: 'audio/wav' }));
+        ttsAudioUrl = url;
+        const audio = new Audio(url);
+        ttsAudio = audio;
+        let fired = false;
+        const endIt = () => {
+          if (fired) return;
+          fired = true;
+          if (seq === ttsSeq) {
+            if (call) $('callStatus').textContent = '通话中';
+            if (onEnd) onEnd();
+          }
+        };
+        audio.onended = endIt;
+        audio.onerror = endIt;
+        try { await audio.play(); }
+        catch (e) {
+          fired = true;
+          ttsAudio = null;
+          throw new Error('浏览器不让播放声音');
+        }
+        return;
+      } catch (e) {
+        console.warn('克隆声音不可用，改用系统朗读：', e && e.message ? e.message : e);
+        try {
+          if (p && p.ttsVoiceReady) { p.ttsVoiceReady = false; save(); }
+        } catch (e2) { /* 忽略 */ }
+      }
+    }
+    if (seq !== ttsSeq) return;
+    if (call) $('callStatus').textContent = '通话中';
+    speakDefault(p, t, onEnd);
+  }
   function makeRecognizer(lang) {
     const C = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!C) return null;
@@ -1150,13 +1256,14 @@
         if (oldId && oldId !== voiceSampleId) { try { await voiceDel(oldId); } catch (e) { /* 忽略 */ } }
       }
       const voiceSampleName = sheetVoice ? (sheetVoice.name || '声音样本') : '';
+      const ttsVoiceReady = !!(voiceSampleId && (voiceDirty ? false : !!(editing && editing.ttsVoiceReady)));
       const voiceIdx = $('pVoice').value;
       const voiceName = voiceIdx === '' ? '' : (voices[Number(voiceIdx)] ? voices[Number(voiceIdx)].name : '');
       if (editing) {
         Object.assign(editing, {
           name, relation: $('pRel').value.trim(), tone: $('pTone').value, memories: $('pMem').value.trim(),
           log: $('pLog').value.trim(), photos: sheetPhotos.slice(), voiceName,
-          voiceSampleId, voiceSampleName,
+          voiceSampleId, voiceSampleName, ttsVoiceReady,
           rate: Number($('pRate').value), pitch: Number($('pPitch').value),
         });
       } else {
@@ -1164,7 +1271,7 @@
         state.people.push({
           id, name, relation: $('pRel').value.trim(), tone: $('pTone').value, memories: $('pMem').value.trim(),
           log: $('pLog').value.trim(), photos: sheetPhotos.slice(), voiceName,
-          voiceSampleId, voiceSampleName,
+          voiceSampleId, voiceSampleName, ttsVoiceReady,
           rate: Number($('pRate').value), pitch: Number($('pPitch').value), messages: [],
         });
       }
@@ -1218,6 +1325,7 @@
 
   load();
   bind();
+  ensureTtsConfig();
   renderHome();
 })();
 </script>
