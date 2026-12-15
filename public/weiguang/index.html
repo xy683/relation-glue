@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14121a">
+<meta name="description" content="微光 — 和想念的人，再说说话。">
+<title>微光</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #14121a; color: #edeae3; font: 15px/1.65 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+  #app { height: 100%; display: flex; flex-direction: column; max-width: 820px; margin: 0 auto; position: relative; }
+  header.top { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+  header.top .logo { font-size: 22px; font-weight: 800; color: #ffb37a; letter-spacing: 2px; }
+  header.top .sub { font-size: 11px; color: #9a948c; margin-top: 6px; }
+  header.top .spacer { flex: 1; }
+  .icon-btn { border: 0; background: #2b2a35; color: #edeae3; border-radius: 12px; padding: 8px 12px; font-size: 18px; cursor: pointer; }
+  .icon-btn:active { transform: scale(.96); }
+  .btn { border: 0; border-radius: 14px; padding: 13px 18px; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .btn.primary { background: linear-gradient(135deg, #ffd1a1, #ff9f7a); color: #2b1d14; }
+  .btn.ghost { background: #2b2a35; color: #edeae3; }
+  .btn.danger { background: #b04a4a; color: #fff; }
+  .btn:active { transform: scale(.98); }
+
+  #home { flex: 1; overflow-y: auto; padding: 8px 16px 28px; }
+  .empty { text-align: center; color: #9a948c; padding: 70px 20px 30px; font-size: 14px; line-height: 2; }
+  .empty .big { font-size: 44px; margin-bottom: 12px; }
+  .card { display: flex; align-items: center; gap: 14px; background: #1b1a22; border-radius: 18px; padding: 14px; margin-bottom: 12px; cursor: pointer; border: 1px solid #26252f; }
+  .card:active { background: #23222b; }
+  .avatar { width: 52px; height: 52px; border-radius: 50%; background: #3a2e28; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; overflow: hidden; flex: 0 0 52px; color: #fff; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card .info { flex: 1; min-width: 0; }
+  .card .name { font-size: 17px; font-weight: 700; }
+  .card .rel { font-size: 12px; color: #9a948c; margin-top: 2px; }
+  .card .chev { color: #6f6a63; font-size: 20px; }
+
+  /* 编辑弹窗 */
+  .sheet { position: fixed; inset: 0; z-index: 60; background: rgba(8,7,12,.72); display: flex; align-items: flex-end; justify-content: center; backdrop-filter: blur(3px); }
+  .sheet .box { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: #1b1a22; border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+  @media (min-width: 600px) { .sheet { align-items: center; } .sheet .box { border-radius: 22px; } }
+  .sheet h2 { margin: 0 0 12px; font-size: 18px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: #9a948c; margin-bottom: 5px; }
+  .field input[type=text], .field textarea, .field select { width: 100%; background: #14121a; border: 1px solid #2f2e39; border-radius: 12px; padding: 11px 12px; font-size: 14px; outline: none; }
+  .field textarea { min-height: 110px; resize: vertical; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .photos .ph { width: 64px; height: 64px; border-radius: 10px; overflow: hidden; position: relative; background: #2b2a35; }
+  .photos .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photos .ph .x { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; border: 0; font-size: 12px; line-height: 20px; padding: 0; cursor: pointer; }
+  .add-photo { width: 64px; height: 64px; border-radius: 10px; border: 1px dashed #4a4756; background: #23222b; color: #9a948c; font-size: 24px; cursor: pointer; }
+  .sheet-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+  .hint { font-size: 11px; color: #8a857c; line-height: 1.7; margin-top: 6px; }
+  input[type=range] { width: 100%; accent-color: #ffb37a; }
+
+  /* 聊天 */
+  #chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #chat .bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #23222b; }
+  #chat .bar .avatar { width: 38px; height: 38px; flex: 0 0 38px; font-size: 15px; }
+  #chat .bar .who { flex: 1; min-width: 0; }
+  #chat .bar .who b { display: block; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #chat .bar .who span { display: block; font-size: 11px; color: #9a948c; }
+  #msgs { flex: 1; overflow-y: auto; padding: 16px 14px 8px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { display: flex; gap: 8px; max-width: 86%; }
+  .msg.me { align-self: flex-end; flex-direction: row-reverse; }
+  .msg .b { padding: 10px 14px; border-radius: 16px; font-size: 15px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .msg.me .b { background: #3a2e28; color: #faf0e6; border-bottom-right-radius: 5px; }
+  .msg.ai .b { background: #23222b; color: #edeae3; border-bottom-left-radius: 5px; }
+  .msg .b.thinking::after { content: "…"; opacity: .6; }
+  #composer { display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); align-items: flex-end; border-top: 1px solid #23222b; }
+  #composer textarea { flex: 1; resize: none; background: #1b1a22; border: 1px solid #2f2e39; border-radius: 16px; padding: 11px 14px; font-size: 15px; outline: none; max-height: 120px; min-height: 44px; }
+  #composer .send { width: 44px; height: 44px; border-radius: 14px; border: 0; background: #ffb37a; color: #2b1d14; font-size: 19px; cursor: pointer; flex: 0 0 44px; }
+  #composer .send:disabled { opacity: .45; }
+
+  /* 通话 */
+  #call { position: fixed; inset: 0; z-index: 90; background: #0c0b10; display: flex; flex-direction: column; }
+  #call .stage { flex: 1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  #call .bg { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: .85; filter: brightness(.75); }
+  #call .bg.fade { transition: opacity 1s; }
+  #call .center { position: relative; text-align: center; z-index: 2; padding: 20px; }
+  #call .bigav { width: 140px; height: 140px; border-radius: 50%; margin: 0 auto 18px; overflow: hidden; background: #3a2e28; display: flex; align-items: center; justify-content: center; font-size: 46px; font-weight: 800; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  #call .bigav img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #call .cname { font-size: 24px; font-weight: 800; }
+  #call .ctime { font-size: 14px; color: #b5afa6; margin-top: 6px; }
+  #call .cstatus { font-size: 12px; color: #9a948c; margin-top: 6px; }
+  #call .panel { background: #16141c; border-radius: 24px 24px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); }
+  #call .panel .who2 { display: flex; align-items: baseline; gap: 10px; justify-content: center; margin-bottom: 12px; }
+  #call .panel .who2 b { font-size: 18px; }
+  #call .panel .who2 span { font-size: 12px; color: #9a948c; }
+  #call .keys { display: flex; justify-content: center; gap: 12px; }
+  #call .key { width: 62px; height: 62px; border-radius: 50%; border: 0; background: #2b2a35; color: #edeae3; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
+  #call .key .ic { font-size: 20px; }
+  #call .key.off { background: #5a3a3a; }
+  #call .key.hang { background: #d64848; color: #fff; }
+  #call .typebox { margin-top: 12px; display: flex; gap: 8px; }
+  #call .typebox input { flex: 1; background: #23222b; border: 1px solid #2f2e39; border-radius: 12px; padding: 11px 12px; font-size: 14px; outline: none; }
+  #call .typebox button { border: 0; border-radius: 12px; padding: 0 16px; background: #ffb37a; color: #2b1d14; font-weight: 700; cursor: pointer; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff; font-size: 13px; padding: 9px 14px; border-radius: 999px; z-index: 200; max-width: 86vw; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div>
+      <div class="logo">微 光</div>
+      <div class="sub">和想念的人，再说说话</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="btnSettings" type="button" aria-label="设置">⚙</button>
+  </header>
+
+  <div id="home">
+    <div id="people"></div>
+    <div class="empty hidden" id="empty">
+      <div class="big">🕯</div>
+      还没有写下任何记忆。<br>
+      点下面「＋ 新建一个 TA」，<br>
+      把 TA 的样子、语气和你们之间的事写下来。
+    </div>
+  </div>
+
+  <div id="chat" class="hidden">
+    <div class="bar">
+      <button class="icon-btn" id="btnBack" type="button">←</button>
+      <div class="avatar" id="chatAvatar"></div>
+      <div class="who">
+        <b id="chatName"></b>
+        <span id="chatRel"></span>
+      </div>
+      <button class="icon-btn" id="btnVoiceCall" type="button" title="语音通话">📞</button>
+      <button class="icon-btn" id="btnVideoCall" type="button" title="视频通话">🎥</button>
+    </div>
+    <div id="msgs"></div>
+    <div id="composer">
+      <textarea id="input" rows="1" placeholder="和 TA 说点什么…"></textarea>
+      <button class="send" id="btnSend" type="button">↑</button>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑 TA 的弹窗 -->
+<div class="sheet hidden" id="personSheet">
+  <div class="box">
+    <h2 id="sheetTitle">写下一个 TA</h2>
+    <div class="field"><label>名字</label><input id="pName" type="text" maxlength="20" placeholder="TA 的名字"></div>
+    <div class="field"><label>TA 是谁（妈妈 / 外婆 / 最好的朋友 / 前任…）</label><input id="pRel" type="text" maxlength="20" placeholder="关系"></div>
+    <div class="field"><label>说话的语气</label>
+      <select id="pTone">
+        <option>像平时发微信一样</option><option>温柔体贴</option><option>嘴硬心软</option>
+        <option>幽默爱开玩笑</option><option>话少但暖</option><option>有点傲娇</option><option>总爱操心</option>
+      </select>
+    </div>
+    <div class="field"><label>你记得的 TA：TA 怎么叫你、常说的话、你们一起做过什么…</label>
+      <textarea id="pMem" placeholder="随便写，越多越像。"></textarea>
+    </div>
+    <div class="field"><label>以前的聊天记录（可粘贴，只作语气和记忆参考）</label>
+      <textarea id="pLog" placeholder="把聊天记录粘在这里，或者选一个 txt 文件" style="min-height:70px"></textarea>
+      <input type="file" id="pLogFile" accept=".txt,.csv" style="margin-top:8px;font-size:12px">
+    </div>
+    <div class="field">
+      <label>照片（头像 / 视频通话画面，可多选）</label>
+      <div class="photos" id="pPhotos"></div>
+      <input type="file" id="pPhotoFile" accept="image/*" multiple style="margin-top:8px;font-size:12px">
+    </div>
+    <div class="field"><label>声音（语音朗读 / 语音通话用）</label>
+      <select id="pVoice"><option value="">默认中文</option></select>
+    </div>
+    <div class="field"><label>语速：<span id="pRateVal">正常</span></label>
+      <input type="range" id="pRate" min="-3" max="3" step="1" value="0">
+    </div>
+    <div class="field"><label>音调：<span id="pPitchVal">正常</span></label>
+      <input type="range" id="pPitch" min="-3" max="3" step="1" value="0">
+    </div>
+    <p class="hint">照片和记忆只存在你这台设备的浏览器里，不会上传到别处（发给模型的对话除外）。</p>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="pDelete" type="button">删除</button>
+      <button class="btn ghost" id="pCancel" type="button">取消</button>
+      <button class="btn primary" id="pSave" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="sheet hidden" id="settingsSheet">
+  <div class="box">
+    <h2>设置</h2>
+    <div class="field">
+      <label>通道</label>
+      <select id="sProvider">
+        <option value="free">免费通道（不需要 Key，免登录）</option>
+        <option value="deepseek">DeepSeek（填自己的 Key，国内直连）</option>
+        <option value="custom">自定义（OpenAI 兼容接口）</option>
+      </select>
+    </div>
+    <div class="field"><label>接口地址（Base URL）</label><input id="sBase" type="text"></div>
+    <div class="field"><label>模型名称</label><input id="sModel" type="text"></div>
+    <div class="field"><label>API Key（免费通道可不填）</label><input id="sKey" type="text"></div>
+    <div class="field"><label><input type="checkbox" id="sSpeak"> 收到回复时自动朗读</label></div>
+    <p class="hint">免费通道偶尔会限流；如果经常失败，建议填自己的 DeepSeek Key。聊天记录只保存在本机浏览器。</p>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="sCancel" type="button">取消</button>
+      <button class="btn primary" id="sSave" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 通话 -->
+<div id="call" class="hidden">
+  <div class="stage">
+    <div class="bg" id="callBg"></div>
+    <div class="center" id="callCenter">
+      <div class="bigav" id="callAvatar"></div>
+      <div class="cname" id="callName"></div>
+      <div class="ctime" id="callTime">00:00</div>
+      <div class="cstatus" id="callStatus">正在呼叫…</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="who2" id="callWho2"><b id="callName2"></b><span id="callTime2">00:00</span></div>
+    <div class="keys">
+      <button class="key" id="kMic" type="button"><span class="ic">🎙</span>麦克风</button>
+      <button class="key hang" id="kHang" type="button"><span class="ic">📞</span>挂断</button>
+      <button class="key" id="kSpeak" type="button"><span class="ic">🔊</span>朗读</button>
+      <button class="key" id="kType" type="button"><span class="ic">⌨</span>打字</button>
+    </div>
+    <div class="typebox hidden" id="callTypeBox">
+      <input id="callInput" type="text" placeholder="打字和 TA 说…">
+      <button id="callSend" type="button">发送</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const LS_KEY = 'weiguang.v1';
+  const DEFAULT_SETTINGS = { provider: 'free', baseUrl: 'https://text.pollinations.ai/openai', model: 'openai', apiKey: '', autoSpeak: true };
+
+  let state = { people: [], settings: Object.assign({}, DEFAULT_SETTINGS), currentId: '' };
+  let busy = false;
+  let call = null;
+  let toastTimer = 0;
+
+  /* ---------- 存储 ---------- */
+  function load() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (s && Array.isArray(s.people)) {
+          state.people = s.people;
+          state.settings = Object.assign({}, DEFAULT_SETTINGS, s.settings || {});
+          state.currentId = s.currentId || '';
+        }
+      }
+    } catch (e) { /* 忽略 */ }
+  }
+  function save() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { toast('存不下了：照片太多，删掉几张吧'); }
+  }
+  function toast(text) {
+    const t = $('toast');
+    t.textContent = text;
+    t.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  function person() { return state.people.find((p) => p.id === state.currentId) || null; }
+  function photoOf(p) { return (p && p.photos && p.photos.length) ? p.photos[0] : ''; }
+  function avatarHtml(p) {
+    const ph = photoOf(p);
+    if (ph) return '<img src="' + ph + '" alt="">';
+    const n = (p && p.name) ? p.name.slice(0, 1) : 'TA';
+    return esc(n);
+  }
+
+  /* ---------- 首页 ---------- */
+  function renderHome() {
+    const box = $('people');
+    box.innerHTML = '';
+    state.people.forEach((p) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = '<div class="avatar">' + avatarHtml(p) + '</div>' +
+        '<div class="info"><div class="name">' + esc(p.name || 'TA') + '</div><div class="rel">' + esc(p.relation || '记忆中的 TA') + '</div></div>' +
+        '<div class="chev">›</div>';
+      card.addEventListener('click', () => openPerson(p.id));
+      box.appendChild(card);
+    });
+    $('empty').classList.toggle('hidden', state.people.length > 0);
+    $('home').classList.remove('hidden');
+    $('chat').classList.add('hidden');
+    document.querySelector('header.top').classList.remove('hidden');
+  }
+
+  /* ---------- 聊天 ---------- */
+  function openPerson(id) {
+    state.currentId = id;
+    state.view = 'chat';
+    save();
+    const p = person();
+    if (!p) return renderHome();
+    $('home').classList.add('hidden');
+    $('chat').classList.remove('hidden');
+    document.querySelector('header.top').classList.add('hidden');
+    $('chatAvatar').innerHTML = avatarHtml(p);
+    $('chatName').textContent = p.name || 'TA';
+    $('chatRel').textContent = p.relation ? p.relation + ' · 记忆中的 TA' : '记忆中的 TA';
+    renderMsgs();
+    setTimeout(() => $('input').focus(), 100);
+  }
+  function renderMsgs() {
+    const p = person();
+    const box = $('msgs');
+    box.innerHTML = '';
+    if (!p) return;
+    (p.messages || []).forEach((m) => addMsgEl(m.role, m.content));
+    box.scrollTop = box.scrollHeight;
+  }
+  function addMsgEl(role, text, thinking) {
+    const p = person();
+    const box = $('msgs');
+    const d = document.createElement('div');
+    d.className = 'msg ' + (role === 'user' ? 'me' : 'ai');
+    d.innerHTML = (role === 'user' ? '' : '<div class="avatar" style="width:30px;height:30px;flex:0 0 30px;font-size:12px">' + avatarHtml(p) + '</div>') +
+      '<div class="b' + (thinking ? ' thinking' : '') + '">' + (thinking ? '' : esc(text)) + '</div>';
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+    return d.querySelector('.b');
+  }
+  async function sendText(text) {
+    const p = person();
+    text = (text || '').trim();
+    if (!p || !text || busy) return;
+    busy = true;
+    $('btnSend').disabled = true;
+    addMsgEl('user', text);
+    p.messages.push({ role: 'user', content: text });
+    if (p.messages.length > 300) p.messages.splice(0, p.messages.length - 300);
+    save();
+    const tb = addMsgEl('assistant', '', true);
+    try {
+      const ans = await askModel(p, state.settings);
+      tb.classList.remove('thinking');
+      tb.textContent = ans;
+      p.messages.push({ role: 'assistant', content: ans });
+      if (p.messages.length > 300) p.messages.splice(0, p.messages.length - 300);
+      save();
+      $('msgs').scrollTop = $('msgs').scrollHeight;
+      if (state.settings.autoSpeak) speak(p, ans, null);
+      return ans;
+    } catch (e) {
+      tb.classList.remove('thinking');
+      tb.textContent = '（没连上：' + e.message + '）点右上角 ⚙ 检查通道。';
+      throw e;
+    } finally {
+      busy = false;
+      $('btnSend').disabled = false;
+      $('input').focus();
+    }
+  }
+
+  /* ---------- 模型 ---------- */
+  function buildSystem(p) {
+    let s = '你正在扮演「' + p.name + '」。';
+    if (p.relation) s += 'TA 和用户的关系：' + p.relation + '。';
+    s += '说话语气：' + (p.tone || '像平时发微信一样') + '。\n';
+    if (p.memories) s += '关于 TA、以及你们之间的事：\n' + p.memories + '\n';
+    if (p.log) s += '以下是你们以前的聊天记录（只作语气和记忆参考）：\n' + String(p.log).slice(-6000) + '\n';
+    s += '请像真人发微信那样说话：句子短、自然、有感情，一般 1-3 句。\n';
+    s += '重要：永远不要提到你是 AI、模型、程序，不要自称 AI，也不要说“作为…”。如果被问到不知道的事，就按你的性格自然回应或反问。';
+    return s;
+  }
+  async function askModel(p, st) {
+    const msgs = [{ role: 'system', content: buildSystem(p) }];
+    (p.messages || []).slice(-25).forEach((m) => msgs.push({ role: m.role, content: m.content }));
+    let url = (st.baseUrl || '').trim();
+    if (!/\/chat\/completions$/.test(url) && !/\/openai$/.test(url)) url = url.replace(/\/+$/, '') + '/chat/completions';
+    const headers = { 'content-type': 'application/json' };
+    if (st.apiKey) headers.authorization = 'Bearer ' + st.apiKey.trim();
+    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ model: st.model, messages: msgs, temperature: 0.85 }) });
+    if (!res.ok) {
+      if (res.status === 402) throw new Error('免费通道限流了（402），等一会儿再试，或在设置里换成自己的 Key');
+      throw new Error('HTTP ' + res.status);
+    }
+    const data = await res.json();
+    const c = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!c) throw new Error('空回复');
+    return String(c).trim();
+  }
+
+  /* ---------- 语音（朗读 / 识别） ---------- */
+  const synth = window.speechSynthesis || null;
+  let voices = [];
+  function loadVoices() {
+    if (!synth) return;
+    voices = synth.getVoices() || [];
+    const sel = $('pVoice');
+    sel.innerHTML = '<option value="">默认中文</option>';
+    voices.forEach((v, i) => {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = v.name + '（' + (v.lang || '') + '）';
+      sel.appendChild(opt);
+    });
+  }
+  if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+  function pickVoice(p) {
+    if (!voices.length) voices = synth ? (synth.getVoices() || []) : [];
+    if (p.voiceName) {
+      const v = voices.find((x) => x.name === p.voiceName);
+      if (v) return v;
+    }
+    return voices.find((x) => /zh/i.test(x.lang || '')) || voices[0] || null;
+  }
+  function speak(p, text, onEnd) {
+    if (!synth) { if (onEnd) onEnd(); return; }
+    try {
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(String(text || ''));
+      const v = pickVoice(p || {});
+      if (v) u.voice = v;
+      u.lang = (v && v.lang) || 'zh-CN';
+      u.rate = 1 + (Number(p && p.rate) || 0) * 0.15;
+      u.pitch = 1 + (Number(p && p.pitch) || 0) * 0.12;
+      if (onEnd) u.onend = () => onEnd();
+      synth.speak(u);
+    } catch (e) { if (onEnd) onEnd(); }
+  }
+  function stopSpeak() { try { if (synth) synth.cancel(); } catch (e) { /* 忽略 */ } }
+  function makeRecognizer(lang) {
+    const C = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!C) return null;
+    const r = new C();
+    r.lang = lang || 'zh-CN';
+    r.interimResults = false;
+    r.continuous = false;
+    return r;
+  }
+
+  /* ---------- 编辑 TA ---------- */
+  let editing = null;
+  let sheetPhotos = [];
+  function openSheet(p) {
+    editing = p || null;
+    $('sheetTitle').textContent = p ? '编辑 ' + (p.name || 'TA') : '写下一个 TA';
+    $('pName').value = p ? (p.name || '') : '';
+    $('pRel').value = p ? (p.relation || '') : '';
+    $('pTone').value = p ? (p.tone || '像平时发微信一样') : '像平时发微信一样';
+    $('pMem').value = p ? (p.memories || '') : '';
+    $('pLog').value = p ? (p.log || '') : '';
+    $('pLogFile').value = '';
+    $('pPhotoFile').value = '';
+    $('pRate').value = String(p ? (Number(p.rate) || 0) : 0);
+    $('pPitch').value = String(p ? (Number(p.pitch) || 0) : 0);
+    paintRateLabels();
+    sheetPhotos = p && p.photos ? p.photos.slice() : [];
+    renderSheetPhotos();
+    $('pDelete').classList.toggle('hidden', !p);
+    loadVoices();
+    const sel = $('pVoice');
+    sel.value = '';
+    if (p && p.voiceName) {
+      const i = voices.findIndex((x) => x.name === p.voiceName);
+      if (i >= 0) sel.value = String(i);
+    }
+    $('personSheet').classList.remove('hidden');
+  }
+  function renderSheetPhotos() {
+    const box = $('pPhotos');
+    box.innerHTML = '';
+    sheetPhotos.forEach((src, i) => {
+      const d = document.createElement('div');
+      d.className = 'ph';
+      d.innerHTML = '<img src="' + src + '" alt=""><button class="x" type="button">×</button>';
+      d.querySelector('.x').addEventListener('click', () => { sheetPhotos.splice(i, 1); renderSheetPhotos(); });
+      box.appendChild(d);
+    });
+    const add = document.createElement('button');
+    add.className = 'add-photo';
+    add.type = 'button';
+    add.textContent = '+';
+    add.addEventListener('click', () => $('pPhotoFile').click());
+    box.appendChild(add);
+  }
+  function paintRateLabels() {
+    const r = ['很慢', '慢', '正常', '快', '很快'];
+    const p = ['低沉', '偏低', '正常', '偏高', '清亮'];
+    $('pRateVal').textContent = r[Number($('pRate').value) + 3] || '正常';
+    $('pPitchVal').textContent = p[Number($('pPitch').value) + 3] || '正常';
+  }
+  function readFileAsText(file) {
+    return new Promise((resolve) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result || ''));
+      fr.readAsText(file, 'utf-8');
+    });
+  }
+  function compressPhoto(file, done) {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 900;
+        let w = img.width, h = img.height;
+        if (Math.max(w, h) > max) { const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        done(cv.toDataURL('image/jpeg', 0.78));
+      };
+      img.onerror = () => done('');
+      img.src = String(fr.result || '');
+    };
+    fr.onerror = () => done('');
+    fr.readAsDataURL(file);
+  }
+
+  /* ---------- 通话 ---------- */
+  function startCall(video) {
+    const p = person();
+    if (!p) return;
+    stopSpeak();
+    call = {
+      p, video, rec: null, micOn: true, speakOn: true, busy: false, started: false,
+      timer: 0, t0: 0, photoIdx: 0, photoTimer: 0, typeShown: false, waitTimer: 0,
+    };
+    $('call').classList.remove('hidden');
+    $('callBg').style.display = video ? 'block' : 'none';
+    $('callCenter').style.display = video ? 'none' : 'block';
+    $('callWho2').style.display = video ? 'flex' : 'none';
+    $('callName').textContent = p.name || 'TA';
+    $('callName2').textContent = p.name || 'TA';
+    $('callTime').textContent = '00:00';
+    $('callTime2').textContent = '00:00';
+    $('callStatus').textContent = '正在呼叫…';
+    $('callAvatar').innerHTML = avatarHtml(p);
+    $('callTypeBox').classList.add('hidden');
+    $('kMic').classList.remove('off');
+    $('kSpeak').classList.remove('off');
+    if (video) {
+      const showPhoto = () => {
+        const ph = (p.photos && p.photos.length) ? p.photos[call.photoIdx % p.photos.length] : '';
+        $('callBg').style.background = ph ? ('url(' + JSON.stringify(ph) + ') center/cover no-repeat') : 'linear-gradient(160deg,#3a2e28,#1b1a22)';
+      };
+      call.showPhoto = showPhoto;
+      showPhoto();
+      if (p.photos && p.photos.length > 1) {
+        call.photoTimer = setInterval(() => {
+          call.photoIdx += 1;
+          showPhoto();
+        }, 4500);
+      }
+    }
+    call.waitTimer = setTimeout(() => {
+      if (!call) return;
+      call.started = true;
+      call.t0 = Date.now();
+      $('callStatus').textContent = '通话中';
+      call.timer = setInterval(() => {
+        const s = Math.floor((Date.now() - call.t0) / 1000);
+        const txt = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+        $('callTime').textContent = txt;
+        $('callTime2').textContent = txt;
+      }, 1000);
+      startListening();
+      if (call.speakOn) speak(p, '喂，是我。', () => { if (call) startListening(); });
+    }, 1400);
+  }
+  function endCall() {
+    if (!call) return;
+    const c = call;
+    call = null;
+    clearTimeout(c.waitTimer);
+    clearInterval(c.timer);
+    clearInterval(c.photoTimer);
+    try { if (c.rec) c.rec.abort(); } catch (e) { /* 忽略 */ }
+    stopSpeak();
+    $('call').classList.add('hidden');
+  }
+  function startListening() {
+    if (!call || !call.micOn || call.busy || !call.started) return;
+    if (!call.rec) {
+      call.rec = makeRecognizer('zh-CN');
+      if (!call.rec) {
+        $('callStatus').textContent = '这个浏览器不能语音识别，用下面打字吧';
+        $('callTypeBox').classList.remove('hidden');
+        return;
+      }
+      call.rec.onresult = (ev) => {
+        let text = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) text += ev.results[i][0].transcript;
+        text = text.trim();
+        if (text) handleCallText(text);
+      };
+      call.rec.onerror = (ev) => {
+        if (!call) return;
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+          call.micOn = false;
+          $('kMic').classList.add('off');
+          $('callStatus').textContent = '没有麦克风权限，用下面打字吧';
+          $('callTypeBox').classList.remove('hidden');
+        }
+      };
+      call.rec.onend = () => {
+        if (call && call.micOn && call.started && !call.busy) startListening();
+      };
+    }
+    try { call.rec.start(); } catch (e) { /* 忽略 */ }
+  }
+  function stopListening() {
+    if (!call || !call.rec) return;
+    try { call.rec.onend = null; call.rec.abort(); } catch (e) { /* 忽略 */ }
+  }
+  async function handleCallText(text) {
+    if (!call || call.busy) return;
+    const p = call.p;
+    text = (text || '').trim();
+    if (!text) return;
+    call.busy = true;
+    call.micOn = false;
+    stopListening();
+    $('callStatus').textContent = '正在想…';
+    p.messages.push({ role: 'user', content: text });
+    if (p.messages.length > 300) p.messages.splice(0, p.messages.length - 300);
+    save();
+    try {
+      const ans = await askModel(p, state.settings);
+      if (!call) return;
+      p.messages.push({ role: 'assistant', content: ans });
+      if (p.messages.length > 300) p.messages.splice(0, p.messages.length - 300);
+      save();
+      $('callStatus').textContent = '通话中';
+      call.busy = false;
+      call.micOn = true;
+      if (call.speakOn) {
+        speak(p, ans, () => { if (call) startListening(); });
+      } else {
+        startListening();
+      }
+    } catch (e) {
+      if (!call) return;
+      $('callStatus').textContent = '没连上：' + e.message;
+      call.busy = false;
+      call.micOn = true;
+      startListening();
+    }
+  }
+
+  /* ---------- 设置 ---------- */
+  function openSettings() {
+    const s = state.settings;
+    $('sProvider').value = s.provider || 'free';
+    $('sBase').value = s.baseUrl || '';
+    $('sModel').value = s.model || '';
+    $('sKey').value = s.apiKey || '';
+    $('sSpeak').checked = s.autoSpeak !== false;
+    $('settingsSheet').classList.remove('hidden');
+  }
+  function applyProviderDefaults() {
+    const v = $('sProvider').value;
+    if (v === 'free') { $('sBase').value = 'https://text.pollinations.ai/openai'; $('sModel').value = 'openai'; }
+    else if (v === 'deepseek') { $('sBase').value = 'https://api.deepseek.com/v1/chat/completions'; $('sModel').value = 'deepseek-chat'; }
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  function bind() {
+    $('btnBack').addEventListener('click', () => { stopSpeak(); renderHome(); });
+    $('btnSettings').addEventListener('click', openSettings);
+    $('btnVoiceCall').addEventListener('click', () => startCall(false));
+    $('btnVideoCall').addEventListener('click', () => startCall(true));
+
+    $('btnSend').addEventListener('click', async () => {
+      const t = $('input').value;
+      $('input').value = '';
+      $('input').style.height = 'auto';
+      try { await sendText(t); } catch (e) { /* 已显示 */ }
+    });
+    $('input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        $('btnSend').click();
+      }
+    });
+    $('input').addEventListener('input', () => {
+      $('input').style.height = 'auto';
+      $('input').style.height = Math.min($('input').scrollHeight, 120) + 'px';
+    });
+
+    // 首页新建按钮
+    const newBtn = document.createElement('button');
+    newBtn.className = 'btn primary';
+    newBtn.type = 'button';
+    newBtn.textContent = '＋ 新建一个 TA';
+    newBtn.style.width = '100%';
+    newBtn.style.marginTop = '6px';
+    newBtn.id = 'btnNew';
+    $('home').insertBefore(newBtn, $('empty'));
+    newBtn.addEventListener('click', () => openSheet(null));
+
+    // 编辑弹窗
+    $('pCancel').addEventListener('click', () => $('personSheet').classList.add('hidden'));
+    $('pDelete').addEventListener('click', () => {
+      if (!editing) return;
+      if (!confirm('删除「' + (editing.name || 'TA') + '」和 TA 的全部对话？')) return;
+      state.people = state.people.filter((x) => x.id !== editing.id);
+      if (state.currentId === editing.id) state.currentId = '';
+      save();
+      $('personSheet').classList.add('hidden');
+      renderHome();
+    });
+    $('pRate').addEventListener('input', paintRateLabels);
+    $('pPitch').addEventListener('input', paintRateLabels);
+    $('pLogFile').addEventListener('change', async () => {
+      const f = $('pLogFile').files[0];
+      if (!f) return;
+      const t = await readFileAsText(f);
+      $('pLog').value = ($('pLog').value + '\n' + t).trim();
+      $('pLogFile').value = '';
+    });
+    $('pPhotoFile').addEventListener('change', () => {
+      const files = Array.from($('pPhotoFile').files || []);
+      if (!files.length) return;
+      let left = files.length;
+      files.forEach((f) => compressPhoto(f, (data) => {
+        if (data) sheetPhotos.push(data);
+        left -= 1;
+        if (left === 0) { $('pPhotoFile').value = ''; renderSheetPhotos(); }
+      }));
+    });
+    $('pSave').addEventListener('click', () => {
+      const name = $('pName').value.trim();
+      if (!name) { toast('先写一个名字吧'); return; }
+      const voiceIdx = $('pVoice').value;
+      const voiceName = voiceIdx === '' ? '' : (voices[Number(voiceIdx)] ? voices[Number(voiceIdx)].name : '');
+      if (editing) {
+        Object.assign(editing, {
+          name, relation: $('pRel').value.trim(), tone: $('pTone').value, memories: $('pMem').value.trim(),
+          log: $('pLog').value.trim(), photos: sheetPhotos.slice(), voiceName,
+          rate: Number($('pRate').value), pitch: Number($('pPitch').value),
+        });
+      } else {
+        const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        state.people.push({
+          id, name, relation: $('pRel').value.trim(), tone: $('pTone').value, memories: $('pMem').value.trim(),
+          log: $('pLog').value.trim(), photos: sheetPhotos.slice(), voiceName,
+          rate: Number($('pRate').value), pitch: Number($('pPitch').value), messages: [],
+        });
+      }
+      save();
+      $('personSheet').classList.add('hidden');
+      if (state.view === 'chat' && person()) openPerson(state.currentId); else renderHome();
+    });
+
+    // 设置弹窗
+    $('sProvider').addEventListener('change', applyProviderDefaults);
+    $('sCancel').addEventListener('click', () => $('settingsSheet').classList.add('hidden'));
+    $('sSave').addEventListener('click', () => {
+      state.settings = {
+        provider: $('sProvider').value,
+        baseUrl: $('sBase').value.trim(),
+        model: $('sModel').value.trim(),
+        apiKey: $('sKey').value.trim(),
+        autoSpeak: $('sSpeak').checked,
+      };
+      save();
+      $('settingsSheet').classList.add('hidden');
+    });
+
+    // 通话
+    $('kMic').addEventListener('click', () => {
+      if (!call) return;
+      call.micOn = !call.micOn;
+      $('kMic').classList.toggle('off', !call.micOn);
+      if (call.micOn) startListening(); else stopListening();
+    });
+    $('kHang').addEventListener('click', endCall);
+    $('kSpeak').addEventListener('click', () => {
+      if (!call) return;
+      call.speakOn = !call.speakOn;
+      $('kSpeak').classList.toggle('off', !call.speakOn);
+      if (!call.speakOn) stopSpeak();
+      else if (!call.busy) speak(call.p, '嗯，我在。', () => { if (call) startListening(); });
+    });
+    $('kType').addEventListener('click', () => {
+      $('callTypeBox').classList.toggle('hidden');
+      if (!$('callTypeBox').classList.contains('hidden')) $('callInput').focus();
+    });
+    const fireCall = () => {
+      const t = $('callInput').value.trim();
+      $('callInput').value = '';
+      if (t) handleCallText(t);
+    };
+    $('callSend').addEventListener('click', fireCall);
+    $('callInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fireCall(); } });
+  }
+
+  load();
+  bind();
+  renderHome();
+})();
+</script>
+</body>
+</html>

@@ -1428,6 +1428,7 @@ const server = createServer(async (req, res) => {
       return json(res, 405, { error: '不是这个动作。' });
     }
 
+    if (path === '/weiguang' || path === '/weiguang/') return serveStatic(req, res, '/weiguang/index.html');
     if (path === '/owner' || path === '/owner.html') return serveStatic(req, res, '/owner.html');
     if (path === '/' || path === '/index.html' || /^\/r\/[A-Za-z0-9_-]{6,32}\/?$/.test(path)) {
       return serveStatic(req, res, '/index.html');
