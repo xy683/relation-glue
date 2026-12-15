@@ -866,7 +866,7 @@
       $('impGuideOpen').href = IMP_SCHEME[app] || '#';
       $('impGuideOpen').textContent = '打开' + label;
       const extra = (app === 'wechat' || app === 'qq')
-        ? '这台设备上没有检测到「纸忆」桌面版本机导入。要「选联系人直接导入」，请在电脑上打开纸忆桌面版并登录对应的微信/QQ；手机和网页只能手动复制。\n'
+        ? '这台设备上没有检测到「纸忆」桌面版本机导入。若电脑上已打开纸忆，请在浏览器地址栏允许本站访问本地网络后再试；手机和网页只能手动复制。\n'
         : label + ' 没有公开的聊天记录读取接口。\n';
       $('impGuideText').textContent = extra
         + '1. 点下面「打开' + label + '」，打开要导入的联系人；\n'
