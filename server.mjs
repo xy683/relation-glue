@@ -1428,6 +1428,68 @@ const server = createServer(async (req, res) => {
       return json(res, 405, { error: '不是这个动作。' });
     }
 
+    /* 微光模型：优先用服务器本机的开源模型（免费、稳定），本机挂了再走免费网关 */
+    if (path === '/weiguang/api/chat' && req.method === 'POST') {
+      const wgBody = await readBody(req, 2 * 1024 * 1024);
+      const wgMsgs = Array.isArray(wgBody.messages) ? wgBody.messages : [];
+      const wgTemp = Number.isFinite(wgBody.temperature) ? wgBody.temperature : 0.85;
+      let wgPayload = null;
+      let wgLast = '';
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 90000);
+        const up = await fetch('http://127.0.0.1:8090/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ model: 'qwen2.5', messages: wgMsgs, temperature: wgTemp, max_tokens: 512 }),
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        const txt = await up.text();
+        if (up.ok) {
+          try {
+            const data = JSON.parse(txt);
+            if (data && Array.isArray(data.choices)) wgPayload = data;
+          } catch { /* 忽略 */ }
+        }
+        if (!wgPayload) wgLast = 'local ' + up.status + ' ' + txt.slice(0, 120);
+      } catch (e) {
+        wgLast = 'local ' + ((e && e.message) || 'network');
+      }
+      if (!wgPayload) {
+        const wgModels = ['openai-fast', 'openai'];
+        for (const wm of wgModels) {
+          for (let wtry = 0; wtry < 2 && !wgPayload; wtry += 1) {
+            try {
+              const ctrl = new AbortController();
+              const timer = setTimeout(() => ctrl.abort(), 55000);
+              const up = await fetch('https://text.pollinations.ai/openai?referrer=weiguang', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ model: wm, messages: wgMsgs, temperature: wgTemp }),
+                signal: ctrl.signal,
+              });
+              clearTimeout(timer);
+              const txt = await up.text();
+              if (up.ok) {
+                try {
+                  const data = JSON.parse(txt);
+                  if (data && Array.isArray(data.choices)) wgPayload = data;
+                } catch { /* 忽略 */ }
+              }
+              if (!wgPayload) wgLast = 'upstream ' + up.status + ' ' + txt.slice(0, 120);
+            } catch (e) {
+              wgLast = (e && e.message) || 'network';
+            }
+            if (!wgPayload) await new Promise((r) => setTimeout(r, 700));
+          }
+          if (wgPayload) break;
+        }
+      }
+      if (!wgPayload) return json(res, 502, { error: '模型暂时连不上：' + wgLast });
+      wgPayload.model = 'weiguang';
+      return json(res, 200, wgPayload);
+    }
     if (path === '/weiguang' || path === '/weiguang/') return serveStatic(req, res, '/weiguang/index.html');
     if (path === '/owner' || path === '/owner.html') return serveStatic(req, res, '/owner.html');
     if (path === '/' || path === '/index.html' || /^\/r\/[A-Za-z0-9_-]{6,32}\/?$/.test(path)) {

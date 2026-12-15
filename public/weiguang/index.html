@@ -100,6 +100,8 @@
   #call .typebox { margin-top: 12px; display: flex; gap: 8px; }
   #call .typebox input { flex: 1; background: #23222b; border: 1px solid #2f2e39; border-radius: 12px; padding: 11px 12px; font-size: 14px; outline: none; }
   #call .typebox button { border: 0; border-radius: 12px; padding: 0 16px; background: #ffb37a; color: #2b1d14; font-weight: 700; cursor: pointer; }
+  @keyframes wgbreath { 0% { transform: scale(1.02); } 100% { transform: scale(1.09); } }
+  #call .bg.live { animation: wgbreath 14s ease-in-out infinite alternate; }
   .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff; font-size: 13px; padding: 9px 14px; border-radius: 999px; z-index: 200; max-width: 86vw; text-align: center; }
 </style>
 </head>
@@ -166,7 +168,13 @@
     <div class="field"><label>从微信 / QQ / 抖音 / 快手 导入（聊天记录文件或截图，可多选）</label>
       <input type="file" id="pImportFile" accept=".txt,.csv,.json,.html,.htm,.log,.md,image/*" multiple style="font-size:12px">
       <button type="button" class="btn ghost" id="pPasteBtn" style="margin-top:8px;padding:9px 14px;font-size:13px">📋 粘贴聊天记录或截图</button>
-      <p class="hint">微信/QQ：选“聊天记录”导出文件，或直接截屏；抖音/快手：复制私信文字或截屏。图片会存进 TA 的照片，文字会存进聊天记录，只当语气和记忆参考。</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <a class="btn ghost" href="weixin://" style="padding:8px 12px;font-size:12px;text-decoration:none">打开微信</a>
+        <a class="btn ghost" href="mqq://" style="padding:8px 12px;font-size:12px;text-decoration:none">打开 QQ</a>
+        <a class="btn ghost" href="snssdk1128://" style="padding:8px 12px;font-size:12px;text-decoration:none">打开抖音</a>
+        <a class="btn ghost" href="kwai://" style="padding:8px 12px;font-size:12px;text-decoration:none">打开快手</a>
+      </div>
+      <p class="hint">网页无法直接读取这四个 App 的私人聊天记录（系统不允许）。可以：打开 App 选中聊天后，复制文字 / 截屏 / 导出聊天记录文件，再回到这里粘贴或选择文件。图片会存进照片，文字会存进聊天记录。</p>
     </div>
     <div class="field">
       <label>照片（头像 / 视频通话画面，可多选）</label>
@@ -198,7 +206,7 @@
     <div class="field">
       <label>通道</label>
       <select id="sProvider">
-        <option value="free">免费通道（不需要 Key，免登录）</option>
+        <option value="free">免费通道（最强免费模型，免登录）</option>
         <option value="deepseek">DeepSeek（填自己的 Key，国内直连）</option>
         <option value="custom">自定义（OpenAI 兼容接口）</option>
       </select>
@@ -248,7 +256,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const LS_KEY = 'weiguang.v1';
-  const DEFAULT_SETTINGS = { provider: 'free', baseUrl: 'https://text.pollinations.ai/openai', model: 'openai', apiKey: '', autoSpeak: true };
+  const DEFAULT_SETTINGS = { provider: 'free', baseUrl: '/weiguang/api/chat', model: 'openai-fast', apiKey: '', autoSpeak: true };
 
   let state = { people: [], settings: Object.assign({}, DEFAULT_SETTINGS), currentId: '' };
   let busy = false;
@@ -390,13 +398,16 @@
     const msgs = [{ role: 'system', content: buildSystem(p) }];
     (p.messages || []).slice(-25).forEach((m) => msgs.push({ role: m.role, content: m.content }));
     let url = (st.baseUrl || '').trim();
-    if (!/\/chat\/completions$/.test(url) && !/\/openai$/.test(url)) url = url.replace(/\/+$/, '') + '/chat/completions';
+    if (st.provider === 'free' || !url) url = '/weiguang/api/chat';
+    else if (!/\/chat\/completions$/.test(url) && !/\/openai$/.test(url)) url = url.replace(/\/+$/, '') + '/chat/completions';
     const headers = { 'content-type': 'application/json' };
-    if (st.apiKey) headers.authorization = 'Bearer ' + st.apiKey.trim();
-    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ model: st.model, messages: msgs, temperature: 0.85 }) });
+    if (st.apiKey && st.provider !== 'free') headers.authorization = 'Bearer ' + st.apiKey.trim();
+    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ model: (st.provider === 'free' ? 'openai-fast' : st.model), messages: msgs, temperature: 0.85 }) });
     if (!res.ok) {
+      let msg = '';
+      try { const e = await res.json(); msg = e && e.error ? String(e.error) : ''; } catch (e2) { /* 忽略 */ }
       if (res.status === 402) throw new Error('免费通道限流了（402），等一会儿再试，或在设置里换成自己的 Key');
-      throw new Error('HTTP ' + res.status);
+      throw new Error(msg || ('HTTP ' + res.status));
     }
     const data = await res.json();
     const c = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
@@ -542,6 +553,7 @@
     };
     $('call').classList.remove('hidden');
     $('callBg').style.display = video ? 'block' : 'none';
+    $('callBg').classList.add('live');
     $('callCenter').style.display = video ? 'none' : 'block';
     $('callWho2').style.display = video ? 'flex' : 'none';
     $('callName').textContent = p.name || 'TA';
@@ -674,7 +686,7 @@
   }
   function applyProviderDefaults() {
     const v = $('sProvider').value;
-    if (v === 'free') { $('sBase').value = 'https://text.pollinations.ai/openai'; $('sModel').value = 'openai'; }
+    if (v === 'free') { $('sBase').value = '/weiguang/api/chat'; $('sModel').value = 'openai-fast'; }
     else if (v === 'deepseek') { $('sBase').value = 'https://api.deepseek.com/v1/chat/completions'; $('sModel').value = 'deepseek-chat'; }
   }
 
