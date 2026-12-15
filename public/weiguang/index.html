@@ -115,6 +115,7 @@
   .imp-guide-title { font-size: 17px; font-weight: 800; margin: 8px 0 6px; }
   .imp-guide-text { font-size: 13px; color: #b5afa6; line-height: 1.8; margin: 0 0 12px; white-space: pre-line; }
   .imp-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .voice-sample { margin-top: 4px; }
   .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff; font-size: 13px; padding: 9px 14px; border-radius: 999px; z-index: 200; max-width: 86vw; text-align: center; }
 </style>
 </head>
@@ -183,6 +184,19 @@
       <label>照片（头像 / 视频通话画面，可多选）</label>
       <div class="photos" id="pPhotos"></div>
       <input type="file" id="pPhotoFile" accept="image/*" multiple style="margin-top:8px;font-size:12px">
+    </div>
+    <div class="field">
+      <label>TA 的声音样本（用于模仿 TA 的语气和声音）</label>
+      <div class="voice-sample">
+        <div id="pVoicePreview"></div>
+        <div class="imp-actions">
+          <button type="button" class="btn ghost" id="pVoicePick" style="padding:9px 14px;font-size:13px">选择音频/视频</button>
+          <button type="button" class="btn ghost" id="pVoiceRec" style="padding:9px 14px;font-size:13px">🎙 用手机录一段</button>
+          <button type="button" class="btn ghost hidden" id="pVoiceDel" style="padding:9px 14px;font-size:13px">删除样本</button>
+        </div>
+        <input type="file" id="pVoiceFile" accept="audio/*,video/*" class="hidden">
+        <p class="hint" id="pVoiceHint">最方便：在微信里播放 TA 的语音，用手机自带「录屏」并打开系统声音/内部音频录下来，再点「选择音频/视频」选这段录屏；或者拿另一台设备播放，这台手机点「用手机录一段」。建议 15 秒～3 分钟，越清楚越好。</p>
+      </div>
     </div>
     <div class="field"><label>声音（语音朗读 / 语音通话用）</label>
       <select id="pVoice"><option value="">默认中文</option></select>
@@ -518,6 +532,12 @@
     $('pMem').value = p ? (p.memories || '') : '';
     $('pLog').value = p ? (p.log || '') : '';
     $('pPhotoFile').value = '';
+    $('pVoiceFile').value = '';
+    if (voiceRecorder && voiceRecorder.state !== 'inactive') { try { voiceRecorder.stop(); } catch (e) { /* 忽略 */ } }
+    $('pVoiceRec').textContent = '🎙 用手机录一段';
+    sheetVoiceOrigId = p && p.voiceSampleId ? p.voiceSampleId : '';
+    voiceDirty = false;
+    loadVoiceForSheet(sheetVoiceOrigId, p ? (p.voiceSampleName || '') : '');
     $('pRate').value = String(p ? (Number(p.rate) || 0) : 0);
     $('pPitch').value = String(p ? (Number(p.pitch) || 0) : 0);
     paintRateLabels();
@@ -549,6 +569,130 @@
     add.textContent = '+';
     add.addEventListener('click', () => $('pPhotoFile').click());
     box.appendChild(add);
+  }
+  /* ---------- TA 的声音样本（手机导入 / 上传 / 录音） ---------- */
+  const VDB_NAME = 'weiguangVoiceSamples';
+  const VSTORE_NAME = 'samples';
+  let sheetVoice = null;
+  let sheetVoiceOrigId = '';
+  let voiceDirty = false;
+  let voiceRecorder = null;
+  let voiceChunks = [];
+  let voiceRecTimer = 0;
+  let voicePreviewObjectUrl = '';
+  function voiceDbOpen() {
+    return new Promise((resolve, reject) => {
+      try {
+        const req = indexedDB.open(VDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          try { if (!req.result.objectStoreNames.contains(VSTORE_NAME)) req.result.createObjectStore(VSTORE_NAME); } catch (e) { /* 忽略 */ }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } catch (e) { reject(e); }
+    });
+  }
+  function voicePut(id, blob) {
+    return voiceDbOpen().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction(VSTORE_NAME, 'readwrite');
+      tx.objectStore(VSTORE_NAME).put(blob, id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    }));
+  }
+  function voiceGet(id) {
+    return voiceDbOpen().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction(VSTORE_NAME, 'readonly');
+      const rq = tx.objectStore(VSTORE_NAME).get(id);
+      rq.onsuccess = () => resolve(rq.result || null);
+      rq.onerror = () => reject(rq.error);
+    }));
+  }
+  function voiceDel(id) {
+    return voiceDbOpen().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction(VSTORE_NAME, 'readwrite');
+      tx.objectStore(VSTORE_NAME).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    }));
+  }
+  function renderVoiceSample() {
+    const box = $('pVoicePreview');
+    if (!box) return;
+    if (voicePreviewObjectUrl) { try { URL.revokeObjectURL(voicePreviewObjectUrl); } catch (e) { /* 忽略 */ } voicePreviewObjectUrl = ''; }
+    box.innerHTML = '';
+    $('pVoiceDel').classList.toggle('hidden', !sheetVoice);
+    $('pVoiceRec').textContent = (voiceRecorder && voiceRecorder.state === 'recording') ? '⏺ 录音中…点这里停止' : (sheetVoice ? '🎙 重录一段' : '🎙 用手机录一段');
+    if (!sheetVoice) return;
+    const isVideo = /^video\//i.test(sheetVoice.type || '') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(sheetVoice.name || '');
+    voicePreviewObjectUrl = URL.createObjectURL(sheetVoice.blob);
+    const el = document.createElement(isVideo ? 'video' : 'audio');
+    el.controls = true;
+    el.src = voicePreviewObjectUrl;
+    el.style.width = '100%';
+    el.style.marginTop = '8px';
+    if (isVideo) { el.playsInline = true; el.style.maxHeight = '200px'; }
+    box.appendChild(el);
+    const meta = document.createElement('div');
+    meta.className = 'hint';
+    meta.textContent = '已选声音样本：' + (sheetVoice.name || '录音') + '（' + Math.max(1, Math.round((sheetVoice.blob.size || 0) / 1024)) + ' KB）';
+    box.appendChild(meta);
+  }
+  async function loadVoiceForSheet(id, name) {
+    sheetVoice = null;
+    renderVoiceSample();
+    if (!id) return;
+    try {
+      const blob = await voiceGet(id);
+      if (blob) sheetVoice = { id, blob, name: name || '声音样本', type: blob.type || '' };
+    } catch (e) { /* 忽略 */ }
+    renderVoiceSample();
+  }
+  function setVoiceBlob(blob, name) {
+    if (!blob || blob.size < 200) { toast('没有录到声音'); return; }
+    if (blob.size > 30 * 1024 * 1024) { toast('这个文件太大（超过 30MB），请截取 15 秒～3 分钟'); return; }
+    sheetVoice = { id: '', blob, name: name || '录音', type: blob.type || '' };
+    voiceDirty = true;
+    renderVoiceSample();
+    toast('已选好声音样本，保存后生效');
+  }
+  async function startVoiceRecord() {
+    if (voiceRecorder && voiceRecorder.state !== 'inactive') return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      toast('这个浏览器不能录音，请用「选择音频/视频」上传录屏');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      voiceChunks = [];
+      let mime = '';
+      ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].some((m) => {
+        if (window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(m)) { mime = m; return true; }
+        return false;
+      });
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      voiceRecorder = rec;
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) voiceChunks.push(e.data); };
+      rec.onstop = () => {
+        clearTimeout(voiceRecTimer);
+        try { stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* 忽略 */ }
+        const blob = new Blob(voiceChunks, { type: rec.mimeType || 'audio/webm' });
+        voiceRecorder = null;
+        renderVoiceSample();
+        setVoiceBlob(blob, '手机录音');
+      };
+      rec.start();
+      renderVoiceSample();
+      voiceRecTimer = setTimeout(() => { try { if (voiceRecorder) voiceRecorder.stop(); } catch (e) { /* 忽略 */ } }, 180000);
+      toast('开始录音：把另一台设备的微信语音放出来录进去，再点一次停止');
+    } catch (e) {
+      voiceRecorder = null;
+      renderVoiceSample();
+      toast('没有麦克风权限，或浏览器不支持录音');
+    }
+  }
+  function stopVoiceRecord() {
+    try { if (voiceRecorder && voiceRecorder.state !== 'inactive') voiceRecorder.stop(); } catch (e) { /* 忽略 */ }
   }
   function paintRateLabels() {
     const r = ['很慢', '慢', '正常', '快', '很快'];
@@ -768,10 +912,11 @@
     newBtn.addEventListener('click', () => openSheet(null));
 
     // 编辑弹窗
-    $('pCancel').addEventListener('click', () => $('personSheet').classList.add('hidden'));
+    $('pCancel').addEventListener('click', () => { stopVoiceRecord(); $('personSheet').classList.add('hidden'); });
     $('pDelete').addEventListener('click', () => {
       if (!editing) return;
       if (!confirm('删除「' + (editing.name || 'TA') + '」和 TA 的全部对话？')) return;
+      if (editing.voiceSampleId) { voiceDel(editing.voiceSampleId).catch(() => {}); }
       state.people = state.people.filter((x) => x.id !== editing.id);
       if (state.currentId === editing.id) state.currentId = '';
       save();
@@ -964,15 +1109,44 @@
         if (left === 0) { $('pPhotoFile').value = ''; renderSheetPhotos(); }
       }));
     });
-    $('pSave').addEventListener('click', () => {
+    $('pVoicePick').addEventListener('click', () => $('pVoiceFile').click());
+    $('pVoiceFile').addEventListener('change', () => {
+      const f = $('pVoiceFile').files && $('pVoiceFile').files[0];
+      $('pVoiceFile').value = '';
+      if (f) setVoiceBlob(f, f.name);
+    });
+    $('pVoiceRec').addEventListener('click', () => {
+      if (voiceRecorder && voiceRecorder.state !== 'inactive') stopVoiceRecord();
+      else startVoiceRecord();
+    });
+    $('pVoiceDel').addEventListener('click', () => {
+      sheetVoice = null;
+      voiceDirty = true;
+      renderVoiceSample();
+    });
+    $('pSave').addEventListener('click', async () => {
       const name = $('pName').value.trim();
       if (!name) { toast('先写一个名字吧'); return; }
+      if (voiceRecorder && voiceRecorder.state !== 'inactive') { toast('先停止录音，再保存'); return; }
+      let voiceSampleId = sheetVoiceOrigId;
+      if (voiceDirty) {
+        const oldId = sheetVoiceOrigId;
+        voiceSampleId = '';
+        if (sheetVoice && sheetVoice.blob) {
+          voiceSampleId = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+          try { await voicePut(voiceSampleId, sheetVoice.blob); }
+          catch (e) { toast('声音样本保存失败（浏览器存储不可用）'); return; }
+        }
+        if (oldId && oldId !== voiceSampleId) { try { await voiceDel(oldId); } catch (e) { /* 忽略 */ } }
+      }
+      const voiceSampleName = sheetVoice ? (sheetVoice.name || '声音样本') : '';
       const voiceIdx = $('pVoice').value;
       const voiceName = voiceIdx === '' ? '' : (voices[Number(voiceIdx)] ? voices[Number(voiceIdx)].name : '');
       if (editing) {
         Object.assign(editing, {
           name, relation: $('pRel').value.trim(), tone: $('pTone').value, memories: $('pMem').value.trim(),
           log: $('pLog').value.trim(), photos: sheetPhotos.slice(), voiceName,
+          voiceSampleId, voiceSampleName,
           rate: Number($('pRate').value), pitch: Number($('pPitch').value),
         });
       } else {
@@ -980,6 +1154,7 @@
         state.people.push({
           id, name, relation: $('pRel').value.trim(), tone: $('pTone').value, memories: $('pMem').value.trim(),
           log: $('pLog').value.trim(), photos: sheetPhotos.slice(), voiceName,
+          voiceSampleId, voiceSampleName,
           rate: Number($('pRate').value), pitch: Number($('pPitch').value), messages: [],
         });
       }
