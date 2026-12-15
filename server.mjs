@@ -1441,7 +1441,7 @@ const server = createServer(async (req, res) => {
         const up = await fetch('http://127.0.0.1:8090/v1/chat/completions', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ model: 'qwen2.5', messages: wgMsgs, temperature: wgTemp, max_tokens: 512 }),
+          body: JSON.stringify({ model: '/home/ubuntu/models/qwen2.5-1.5b-q4.gguf', messages: wgMsgs, temperature: wgTemp, max_tokens: 512 }),
           signal: ctrl.signal,
         });
         clearTimeout(timer);
