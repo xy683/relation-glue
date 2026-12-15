@@ -102,6 +102,19 @@
   #call .typebox button { border: 0; border-radius: 12px; padding: 0 16px; background: #ffb37a; color: #2b1d14; font-weight: 700; cursor: pointer; }
   @keyframes wgbreath { 0% { transform: scale(1.02); } 100% { transform: scale(1.09); } }
   #call .bg.live { animation: wgbreath 14s ease-in-out infinite alternate; }
+  /* 导入聊天记录 */
+  .imp-platforms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .imp-platform { border: 0; border-radius: 16px; padding: 20px 10px; background: #2b2a35; color: #edeae3; font-size: 17px; font-weight: 800; cursor: pointer; }
+  .imp-platform:active { transform: scale(.98); }
+  .imp-list { max-height: 46vh; overflow-y: auto; margin-top: 10px; border-top: 1px solid #26252f; }
+  .imp-item { padding: 12px 4px; border-bottom: 1px solid #26252f; cursor: pointer; }
+  .imp-item:active { background: #23222b; }
+  .imp-item b { display: block; font-size: 15px; }
+  .imp-item span { display: block; font-size: 11px; color: #9a948c; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .imp-search { width: 100%; background: #14121a; border: 1px solid #2f2e39; border-radius: 12px; padding: 11px 12px; font-size: 14px; outline: none; margin-top: 10px; }
+  .imp-guide-title { font-size: 17px; font-weight: 800; margin: 8px 0 6px; }
+  .imp-guide-text { font-size: 13px; color: #b5afa6; line-height: 1.8; margin: 0 0 12px; white-space: pre-line; }
+  .imp-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
   .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff; font-size: 13px; padding: 9px 14px; border-radius: 999px; z-index: 200; max-width: 86vw; text-align: center; }
 </style>
 </head>
@@ -161,20 +174,10 @@
     <div class="field"><label>你记得的 TA：TA 怎么叫你、常说的话、你们一起做过什么…</label>
       <textarea id="pMem" placeholder="随便写，越多越像。"></textarea>
     </div>
-    <div class="field"><label>以前的聊天记录（可粘贴，只作语气和记忆参考）</label>
-      <textarea id="pLog" placeholder="把聊天记录粘在这里，或者选一个 txt 文件" style="min-height:70px"></textarea>
-      <input type="file" id="pLogFile" accept=".txt,.csv" style="margin-top:8px;font-size:12px">
-    </div>
-    <div class="field"><label>从微信 / QQ / 抖音 / 快手 导入（聊天记录文件或截图，可多选）</label>
-      <input type="file" id="pImportFile" accept=".txt,.csv,.json,.html,.htm,.log,.md,image/*" multiple style="font-size:12px">
-      <button type="button" class="btn ghost" id="pPasteBtn" style="margin-top:8px;padding:9px 14px;font-size:13px">📋 粘贴聊天记录或截图</button>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-        <a class="btn ghost" href="weixin://" style="padding:8px 12px;font-size:12px;text-decoration:none">打开微信</a>
-        <a class="btn ghost" href="mqq://" style="padding:8px 12px;font-size:12px;text-decoration:none">打开 QQ</a>
-        <a class="btn ghost" href="snssdk1128://" style="padding:8px 12px;font-size:12px;text-decoration:none">打开抖音</a>
-        <a class="btn ghost" href="kwai://" style="padding:8px 12px;font-size:12px;text-decoration:none">打开快手</a>
-      </div>
-      <p class="hint">网页无法直接读取这四个 App 的私人聊天记录（系统不允许）。可以：打开 App 选中聊天后，复制文字 / 截屏 / 导出聊天记录文件，再回到这里粘贴或选择文件。图片会存进照片，文字会存进聊天记录。</p>
+    <div class="field"><label>以前的聊天记录（只作语气和记忆参考）</label>
+      <textarea id="pLog" placeholder="点下面「导入聊天记录」选择应用和联系人；也可以直接在这里粘贴或修改" style="min-height:70px"></textarea>
+      <button type="button" class="btn primary" id="pImportBtn" style="margin-top:10px;width:100%">导入聊天记录</button>
+      <p class="hint" id="pImportHint">点开后：选择应用（微信 / QQ / 抖音 / 快手）→ 选择联系人 → 导入。其它导入入口已关闭。</p>
     </div>
     <div class="field">
       <label>照片（头像 / 视频通话画面，可多选）</label>
@@ -195,6 +198,45 @@
       <button class="btn ghost" id="pDelete" type="button">删除</button>
       <button class="btn ghost" id="pCancel" type="button">取消</button>
       <button class="btn primary" id="pSave" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导入聊天记录 -->
+<div class="sheet hidden" id="importSheet">
+  <div class="box">
+    <h2>导入聊天记录</h2>
+    <div id="impStep1">
+      <p class="hint" style="margin-top:0">只导入你自己的账号：选择应用 → 选择联系人 → 导入。只支持下面四款应用。</p>
+      <div class="imp-platforms">
+        <button type="button" class="imp-platform" data-app="wechat">微信</button>
+        <button type="button" class="imp-platform" data-app="qq">QQ</button>
+        <button type="button" class="imp-platform" data-app="douyin">抖音</button>
+        <button type="button" class="imp-platform" data-app="kuaishou">快手</button>
+      </div>
+      <p class="hint" id="impState"></p>
+    </div>
+    <div id="impContacts" class="hidden">
+      <button type="button" class="btn ghost" id="impBack" style="padding:8px 12px;font-size:13px">← 返回</button>
+      <input type="text" id="impSearch" class="imp-search" placeholder="搜索联系人…">
+      <div class="imp-list" id="impList"></div>
+      <p class="hint" id="impState2"></p>
+    </div>
+    <div id="impGuide" class="hidden">
+      <button type="button" class="btn ghost" id="impGuideBack" style="padding:8px 12px;font-size:13px">← 返回</button>
+      <div class="imp-guide-title" id="impGuideTitle">从应用导入</div>
+      <p class="imp-guide-text" id="impGuideText"></p>
+      <div class="imp-actions">
+        <a class="btn ghost" id="impGuideOpen" href="#" style="padding:9px 14px;font-size:13px;text-decoration:none">打开应用</a>
+        <button type="button" class="btn ghost" id="impGuidePaste" style="padding:9px 14px;font-size:13px">📋 粘贴或读取剪贴板</button>
+      </div>
+      <div class="imp-actions">
+        <input type="file" id="impGuideFile" accept=".txt,.csv,.json,.html,.htm,.log,.md,image/*" multiple style="font-size:12px;max-width:100%">
+      </div>
+      <p class="hint" id="impState3"></p>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="impClose" type="button">关闭</button>
     </div>
   </div>
 </div>
@@ -475,7 +517,6 @@
     $('pTone').value = p ? (p.tone || '像平时发微信一样') : '像平时发微信一样';
     $('pMem').value = p ? (p.memories || '') : '';
     $('pLog').value = p ? (p.log || '') : '';
-    $('pLogFile').value = '';
     $('pPhotoFile').value = '';
     $('pRate').value = String(p ? (Number(p.rate) || 0) : 0);
     $('pPitch').value = String(p ? (Number(p.pitch) || 0) : 0);
@@ -739,17 +780,10 @@
     });
     $('pRate').addEventListener('input', paintRateLabels);
     $('pPitch').addEventListener('input', paintRateLabels);
-    $('pLogFile').addEventListener('change', async () => {
-      const f = $('pLogFile').files[0];
-      if (!f) return;
-      const t = await readFileAsText(f);
-      $('pLog').value = ($('pLog').value + '\n' + t).trim();
-      $('pLogFile').value = '';
-    });
     function appendLog(text, name) {
       const t = String(text || '').trim();
       if (!t) return;
-      const cut = t.length > 20000 ? t.slice(-20000) : t;
+      const cut = t.length > 300000 ? t.slice(-300000) : t;
       $('pLog').value = ($('pLog').value ? $('pLog').value + '\n' : '') + (name ? ('【' + name + '】\n') : '') + cut;
     }
     function importFiles(fileList) {
@@ -762,15 +796,138 @@
         if (isImg) {
           compressPhoto(f, (data) => { if (data) sheetPhotos.push(data); done(); });
         } else {
-          readFileAsText(f).then((t) => { appendLog(t.slice(-30000), f.name); done(); }).catch(() => done());
+          readFileAsText(f).then((t) => { appendLog(t.slice(-300000), f.name); done(); }).catch(() => done());
         }
       });
     }
-    $('pImportFile').addEventListener('change', () => {
-      importFiles($('pImportFile').files);
-      $('pImportFile').value = '';
+
+    /* ── 导入聊天记录：一个入口，选应用 → 选联系人 → 导入 ── */
+    const IMP_LABEL = { wechat: '微信', qq: 'QQ', douyin: '抖音', kuaishou: '快手' };
+    const IMP_SCHEME = { wechat: 'weixin://', qq: 'mqq://', douyin: 'snssdk1128://', kuaishou: 'kwai://' };
+    let impApp = '';
+    let impContacts = [];
+    function impStep(which) {
+      ['impStep1', 'impContacts', 'impGuide'].forEach((id) => $(id).classList.toggle('hidden', id !== which));
+    }
+    function openImport() {
+      impApp = '';
+      impContacts = [];
+      $('impState').textContent = '';
+      $('impState2').textContent = '';
+      $('impState3').textContent = '';
+      impStep('impStep1');
+      $('importSheet').classList.remove('hidden');
+    }
+    function closeImport() {
+      $('importSheet').classList.add('hidden');
+      try { fetch('http://127.0.0.1:5198/cleanup', { mode: 'cors' }).catch(() => {}); } catch (e) { /* 忽略 */ }
+    }
+    async function localApi(path, timeoutMs) {
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = setTimeout(() => { try { if (ctl) ctl.abort(); } catch (e) { /* 忽略 */ } }, timeoutMs || 2500);
+      try {
+        const res = await fetch('http://127.0.0.1:5198' + path, { signal: ctl ? ctl.signal : undefined, cache: 'no-store' });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) { return null; }
+      finally { clearTimeout(timer); }
+    }
+    function renderImpContacts() {
+      const q = ($('impSearch').value || '').trim().toLowerCase();
+      const box = $('impList');
+      box.innerHTML = '';
+      const list = impContacts.filter((c) => !q || String(c.name || '').toLowerCase().indexOf(q) >= 0
+        || String(c.preview || '').toLowerCase().indexOf(q) >= 0);
+      if (!list.length) {
+        const p = document.createElement('p');
+        p.className = 'hint';
+        p.textContent = '没有匹配的联系人';
+        box.appendChild(p);
+        return;
+      }
+      list.forEach((c) => {
+        const d = document.createElement('div');
+        d.className = 'imp-item';
+        const b = document.createElement('b');
+        b.textContent = c.name || '未命名';
+        const s = document.createElement('span');
+        s.textContent = (c.group ? '群聊' : '私聊') + (c.time ? ' · ' + c.time : '')
+          + (c.count ? ' · ' + c.count + '条' : '') + (c.preview ? ' · ' + c.preview : '');
+        d.appendChild(b);
+        d.appendChild(s);
+        d.addEventListener('click', () => importLocalContact(c));
+        box.appendChild(d);
+      });
+    }
+    function showImpGuide(app, note) {
+      const label = IMP_LABEL[app] || app;
+      impStep('impGuide');
+      $('impGuideTitle').textContent = '从' + label + '导入';
+      $('impGuideOpen').href = IMP_SCHEME[app] || '#';
+      $('impGuideOpen').textContent = '打开' + label;
+      const extra = (app === 'wechat' || app === 'qq')
+        ? '这台设备上没有检测到「纸忆」桌面版本机导入。要「选联系人直接导入」，请在电脑上打开纸忆桌面版并登录对应的微信/QQ；手机和网页只能手动复制。\n'
+        : label + ' 没有公开的聊天记录读取接口。\n';
+      $('impGuideText').textContent = extra
+        + '1. 点下面「打开' + label + '」，打开要导入的联系人；\n'
+        + '2. 选中这个联系人的聊天记录并复制（也可以导出 .txt / .html / .mht 或截屏）；\n'
+        + '3. 回到这里点「粘贴或读取剪贴板」，或选择聊天记录文件。\n'
+        + '只支持下面四款应用；其它导入入口已关闭。';
+      $('impState3').textContent = note || '';
+    }
+    async function startImportApp(app) {
+      impApp = app;
+      const label = IMP_LABEL[app] || app;
+      if (app === 'wechat' || app === 'qq') {
+        $('impState').textContent = '正在检查本机导入方式…';
+        const st = await localApi('/status', 1200);
+        if (st && st.ok && (st.platforms || []).indexOf(app) >= 0) {
+          $('impState').textContent = '正在读取本机' + label + '聊天记录，请稍等…（首次约 5–30 秒）';
+          const data = await localApi('/prepare?platform=' + encodeURIComponent(app), 90000);
+          if (data && data.ok && data.contacts && data.contacts.length) {
+            impContacts = data.contacts;
+            impStep('impContacts');
+            $('impSearch').value = '';
+            $('impState2').textContent = '共 ' + impContacts.length + ' 个有聊天记录的联系人。点一个联系人即可导入。';
+            renderImpContacts();
+            return;
+          }
+          showImpGuide(app, (data && data.error) ? data.error : '没有读到聊天记录，请确认电脑版' + label + '已登录。');
+          return;
+        }
+      }
+      showImpGuide(app, '');
+    }
+    async function importLocalContact(c) {
+      const label = IMP_LABEL[impApp] || impApp;
+      $('impState2').textContent = '正在读取「' + (c.name || '') + '」的聊天记录…';
+      const data = await localApi('/messages?platform=' + encodeURIComponent(impApp) + '&user=' + encodeURIComponent(c.id), 120000);
+      if (!data || !data.ok) {
+        $('impState2').textContent = (data && data.error) ? data.error : '读取失败。';
+        return;
+      }
+      appendLog(data.text, '导入的' + label + '聊天记录 · ' + (data.name || c.name || '') + ' · ' + data.count + ' 条'
+        + (data.voice ? '（含语音 ' + data.voice + ' 条）' : ''));
+      if (!$('pName').value.trim()) $('pName').value = data.name || c.name || '';
+      $('importSheet').classList.add('hidden');
+      toast('已导入 ' + data.count + ' 条聊天记录');
+    }
+    $('pImportBtn').addEventListener('click', openImport);
+    $('impClose').addEventListener('click', closeImport);
+    $('impBack').addEventListener('click', () => { $('impState').textContent = ''; impStep('impStep1'); });
+    $('impGuideBack').addEventListener('click', () => { $('impState').textContent = ''; impStep('impStep1'); });
+    $('impSearch').addEventListener('input', renderImpContacts);
+    document.querySelectorAll('.imp-platform').forEach((btn) => {
+      btn.addEventListener('click', () => startImportApp(btn.getAttribute('data-app')));
     });
-    $('pPasteBtn').addEventListener('click', async () => {
+    $('impGuideFile').addEventListener('change', () => {
+      const fs = $('impGuideFile').files;
+      if (!fs || !fs.length) return;
+      importFiles(fs);
+      $('impGuideFile').value = '';
+      $('impState3').textContent = '已处理所选文件，关闭本页后可在聊天记录里查看/修改。';
+    });
+    $('impGuidePaste').addEventListener('click', async () => {
       try {
         if (navigator.clipboard && navigator.clipboard.read) {
           const items = await navigator.clipboard.read();
@@ -790,7 +947,7 @@
           renderSheetPhotos();
           toast(got ? ('已粘贴 ' + got + ' 项') : '剪贴板里没有文字或图片');
         } else {
-          toast('这个浏览器不支持读剪贴板，请用上面的文件选择');
+          toast('这个浏览器不支持读剪贴板；请长按粘贴到聊天记录框里');
         }
       } catch (e) {
         toast('读不到剪贴板，可能没授权；也可以直接长按粘贴到聊天记录框里');
